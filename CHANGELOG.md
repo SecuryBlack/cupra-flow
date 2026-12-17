@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Bytes served per domain.** Every minute, next to requests and status classes, CupraFlow now sends the response bytes of each domain (`http.server.response.bytes`, from Caddy's `caddy_http_response_size_bytes` sum). SecuryBlack uses it to spot unusual data extraction. Older edge-gateways ignore the new metric; nothing is sent for a domain until Caddy has reported its sizes twice.
+
 ## [0.7.2] - 2026-11-18
 
 ### Added

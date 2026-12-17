@@ -4,7 +4,9 @@
 //! que OxiPulse. edge-gateway lo escribe en `proxy_metrics`.
 //!
 //! Por dominio y minuto: el histograma de duración (`count` son las
-//! peticiones) y las respuestas por clase (2xx…5xx).
+//! peticiones), las respuestas por clase (2xx…5xx) y los bytes servidos
+//! (`_sum` de `caddy_http_response_size_bytes`), que usa el ángel de la guarda
+//! para ver extracciones de datos fuera de lo normal.
 
 use opentelemetry_proto::tonic::collector::metrics::v1::{
     metrics_service_client::MetricsServiceClient, ExportMetricsServiceRequest,
@@ -30,11 +32,13 @@ const TERMINAL: [&str; 3] = ["reverse_proxy", "static_response", "subroute"];
 const NEXUS: &str = "http://127.0.0.1:4317";
 
 /// Contadores acumulados de un dominio: cubos `le` (acumulativos, como los
-/// da Prometheus) y respuestas por clase (índice = código / 100).
+/// da Prometheus), respuestas por clase (índice = código / 100) y bytes de
+/// respuesta (`None` si Caddy no los da: no se manda nada, no un cero).
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Counters {
     pub buckets: [u64; BUCKETS],
     pub classes: [u64; 6],
+    pub bytes: Option<u64>,
 }
 
 impl Counters {
@@ -57,7 +61,25 @@ fn labels(s: &str) -> HashMap<&str, &str> {
 pub fn parse(text: &str) -> HashMap<String, Counters> {
     let mut out: HashMap<String, Counters> = HashMap::new();
     for line in text.lines() {
-        let Some(rest) = line.strip_prefix("caddy_http_request_duration_seconds_") else {
+        let rest = if let Some(r) = line.strip_prefix("caddy_http_request_duration_seconds_") {
+            r
+        } else if let Some(r) = line.strip_prefix("caddy_http_response_size_bytes_sum{") {
+            // Mismo filtro: solo los manejadores terminales, o contaría doble.
+            let Some((lab, val)) = r.rsplit_once("} ") else {
+                continue;
+            };
+            let l = labels(lab);
+            if l.get("server") != Some(&crate::caddy::SERVER)
+                || !l.get("handler").is_some_and(|h| TERMINAL.contains(h))
+            {
+                continue;
+            }
+            if let (Some(host), Ok(v)) = (l.get("host"), val.trim().parse::<f64>()) {
+                let b = &mut out.entry(host.to_string()).or_default().bytes;
+                *b = Some(b.unwrap_or(0) + v as u64);
+            }
+            continue;
+        } else {
             continue;
         };
         let Some((kind, rest)) = rest.split_once('{') else {
@@ -117,7 +139,8 @@ pub fn delta(
         .filter_map(|(host, c)| {
             let p = prev.get(host).copied().unwrap_or_default();
             let reset = c.buckets.iter().zip(p.buckets).any(|(a, b)| *a < b)
-                || c.classes.iter().zip(p.classes).any(|(a, b)| *a < b);
+                || c.classes.iter().zip(p.classes).any(|(a, b)| *a < b)
+                || matches!((c.bytes, p.bytes), (Some(a), Some(b)) if a < b);
             let mut d = *c;
             if !reset {
                 for (a, b) in d.buckets.iter_mut().zip(p.buckets) {
@@ -126,6 +149,13 @@ pub fn delta(
                 for (a, b) in d.classes.iter_mut().zip(p.classes) {
                     *a -= b;
                 }
+                // Sin lectura anterior de bytes (Caddy recién actualizado):
+                // no se sabe cuánto es de este minuto, mejor no mandar nada.
+                d.bytes = match (c.bytes, p.bytes) {
+                    (Some(a), Some(b)) => Some(a - b),
+                    (Some(_), None) if p.requests() > 0 => None,
+                    (a, _) => a,
+                };
             }
             (d.requests() > 0).then(|| (host.clone(), d))
         })
@@ -188,6 +218,18 @@ pub fn request(d: &HashMap<String, Counters>, start: u64, now: u64) -> ExportMet
                 })
         })
         .collect();
+    let bytes = d
+        .iter()
+        .filter_map(|(host, c)| {
+            Some(NumberDataPoint {
+                attributes: vec![kv("host", host)],
+                start_time_unix_nano: start,
+                time_unix_nano: now,
+                value: Some(number_data_point::Value::AsInt(c.bytes? as i64)),
+                ..Default::default()
+            })
+        })
+        .collect();
     ExportMetricsServiceRequest {
         resource_metrics: vec![ResourceMetrics {
             resource: Some(Resource {
@@ -216,6 +258,18 @@ pub fn request(d: &HashMap<String, Counters>, start: u64, now: u64) -> ExportMet
                         name: "http.server.responses".into(),
                         data: Some(metric::Data::Sum(Sum {
                             data_points: classes,
+                            aggregation_temporality: delta,
+                            is_monotonic: true,
+                        })),
+                        ..Default::default()
+                    },
+                    // Bytes de cuerpo servidos en el minuto. Las versiones
+                    // anteriores de edge-gateway no lo conocen y lo ignoran.
+                    Metric {
+                        name: "http.server.response.bytes".into(),
+                        unit: "By".into(),
+                        data: Some(metric::Data::Sum(Sum {
+                            data_points: bytes,
                             aggregation_temporality: delta,
                             is_monotonic: true,
                         })),
@@ -322,6 +376,12 @@ caddy_http_request_duration_seconds_count{code="308",handler="static_response",h
 caddy_http_request_duration_seconds_count{code="301",handler="static_response",host="b.com",method="GET",server="sb"} 4
 caddy_http_request_duration_seconds_bucket{code="301",handler="static_response",host="b.com",method="GET",server="sb",le="+Inf"} 4
 caddy_http_requests_total{handler="reverse_proxy",host="a.com",server="sb"} 8
+caddy_http_response_size_bytes_bucket{code="200",handler="reverse_proxy",host="a.com",method="GET",server="sb",le="+Inf"} 6
+caddy_http_response_size_bytes_sum{code="200",handler="reverse_proxy",host="a.com",method="GET",server="sb"} 1.5e+06
+caddy_http_response_size_bytes_sum{code="502",handler="reverse_proxy",host="a.com",method="GET",server="sb"} 300
+caddy_http_response_size_bytes_sum{code="200",handler="vars",host="a.com",method="GET",server="sb"} 999999
+caddy_http_response_size_bytes_sum{code="200",handler="subroute",host="c.com",method="GET",server="sb"} 2048
+caddy_http_response_size_bytes_sum{code="308",handler="static_response",host="a.com",method="GET",server="remaining_auto_https_redirects"} 77
 "#;
 
     #[test]
@@ -339,6 +399,54 @@ caddy_http_requests_total{handler="reverse_proxy",host="a.com",server="sb"} 8
         assert_eq!(m["c.com"].buckets[0], 3);
         assert_eq!(m["c.com"].classes[2], 5);
         assert_eq!(m.len(), 3);
+        // Bytes: solo manejadores terminales del servidor de SB.
+        assert_eq!(a.bytes, Some(1_500_300));
+        assert_eq!(m["c.com"].bytes, Some(2048));
+        assert_eq!(m["b.com"].bytes, None, "no size series, no bytes");
+    }
+
+    #[test]
+    fn delta_of_bytes() {
+        let cur = parse(SAMPLE);
+        let mut prev = cur.clone();
+        let a = prev.get_mut("a.com").unwrap();
+        a.buckets[BUCKETS - 1] = 5;
+        a.bytes = Some(1_000_000);
+        let d = delta(&prev, &cur);
+        assert_eq!(d["a.com"].bytes, Some(500_300));
+
+        // Bytes que bajan: Caddy se reinició, cuenta todo.
+        let mut higher = cur.clone();
+        higher.get_mut("a.com").unwrap().bytes = Some(9_999_999);
+        let d = delta(&higher, &cur);
+        assert_eq!(d["a.com"].requests(), 8);
+        assert_eq!(d["a.com"].bytes, Some(1_500_300));
+
+        // Antes no había bytes (Caddy viejo): este minuto no se sabe.
+        let mut old = cur.clone();
+        let a = old.get_mut("a.com").unwrap();
+        a.buckets[BUCKETS - 1] = 5;
+        a.bytes = None;
+        assert_eq!(delta(&old, &cur)["a.com"].bytes, None);
+    }
+
+    #[test]
+    fn request_carries_bytes_only_when_known() {
+        let d = parse(SAMPLE);
+        let r = request(&d, 1, 2);
+        let m = &r.resource_metrics[0].scope_metrics[0].metrics;
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[2].name, "http.server.response.bytes");
+        let Some(metric::Data::Sum(s)) = &m[2].data else {
+            panic!()
+        };
+        assert_eq!(s.data_points.len(), 2, "b.com has no size series");
+        let a = s
+            .data_points
+            .iter()
+            .find(|p| p.attributes[0].value == kv("host", "a.com").value)
+            .unwrap();
+        assert_eq!(a.value, Some(number_data_point::Value::AsInt(1_500_300)));
     }
 
     #[test]
