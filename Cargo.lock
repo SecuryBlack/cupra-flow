@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "cupraflow"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "base64 0.22.1",
  "opentelemetry-proto",
@@ -2387,8 +2387,8 @@ dependencies = [
 
 [[package]]
 name = "sb-agent-core"
-version = "0.5.0"
-source = "git+https://github.com/securyblack/sb-agent-core?tag=v0.5.0#b0054376e07934f6431dd330b86222f4492a4516"
+version = "0.5.1"
+source = "git+https://github.com/securyblack/sb-agent-core?tag=v0.5.1#dc69427c3ee87376a60be5b74893eaa5f8439eb9"
 dependencies = [
  "base64 0.22.1",
  "crossterm 0.28.1",
