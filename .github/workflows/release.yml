@@ -13,6 +13,8 @@ jobs:
     uses: securyblack/sb-agent-core/.github/workflows/release.yml@master
     with:
       binary-name: cupraflow
+      # Sin esto el binario exige la glibc de ubuntu-latest (2.39) y no arranca en Debian 12.
+      glibc: "2.17"
       windows-static-crt: true
       targets-json: |
         [
