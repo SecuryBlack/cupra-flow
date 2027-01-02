@@ -1,5 +1,5 @@
 # CupraFlow — Windows Install Script
-# Usage: irm https://install.cupraflow.dev | iex -Token <TOKEN>
+# Usage: irm https://install.securyblack.com/cupraflow | iex -Token <TOKEN>
 [CmdletBinding()]
 param(
     [string]$Token = ""
