@@ -12,7 +12,7 @@ CupraFlow remains under development. The demo introduces the broader SecuryBlack
 
 Follow the agent-specific installation and configuration instructions below. Use the hosted panel to obtain connection settings for your server.
 
-[![Website](https://img.shields.io/badge/Website-cupraflow.dev-F97316?style=flat-square)](https://cupraflow.dev)
+[![Website](https://img.shields.io/badge/Website-securyblack.com-F97316?style=flat-square)](https://securyblack.com/en/agents/cupraflow)
 [![Ecosystem](https://img.shields.io/badge/Ecosystem-SecuryBlack-33E1BF?style=flat-square)](https://securyblack.com)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
@@ -63,11 +63,11 @@ CupraFlow is the networking and high-availability pillar of the SecuryBlack modu
 
 | Agent | Core Focus | Official Website | Repository |
 | :--- | :--- | :--- | :--- |
-| **OxiPulse** | Server telemetry and OTLP metrics | [oxipulse.dev](https://oxipulse.dev) | [securyblack/oxi-pulse](https://github.com/securyblack/oxi-pulse) |
-| **FerroSentry** | Security audits, firewall and fail2ban/CrowdSec management | [ferrosentry.dev](https://ferrosentry.dev) | [securyblack/ferro-sentry](https://github.com/securyblack/ferro-sentry) |
-| **CupraFlow** | Networking/HA development (not operationally verified) | [cupraflow.dev](https://cupraflow.dev) | [securyblack/cupra-flow](https://github.com/securyblack/cupra-flow) |
-| **CromoForge** | Docker containers, logs & PostgreSQL management | [cromoforge.dev](https://cromoforge.dev) | [securyblack/cromo-forge](https://github.com/securyblack/cromo-forge) |
-| **TitanVault** | Encrypted backups to S3-compatible storage, CLI restore | [titanvault.dev](https://titanvault.dev) | [securyblack/titan-vault](https://github.com/securyblack/titan-vault) |
+| **OxiPulse** | Server telemetry and OTLP metrics | [securyblack.com](https://securyblack.com/en/agents/oxipulse) | [securyblack/oxi-pulse](https://github.com/securyblack/oxi-pulse) |
+| **FerroSentry** | Security audits, firewall and fail2ban/CrowdSec management | [securyblack.com](https://securyblack.com/en/agents/ferrosentry) | [securyblack/ferro-sentry](https://github.com/securyblack/ferro-sentry) |
+| **CupraFlow** | Domains, HTTPS and traffic for your apps | [securyblack.com](https://securyblack.com/en/agents/cupraflow) | [securyblack/cupra-flow](https://github.com/securyblack/cupra-flow) |
+| **CromoForge** | Docker containers, logs & PostgreSQL management | [securyblack.com](https://securyblack.com/en/agents/cromoforge) | [securyblack/cromo-forge](https://github.com/securyblack/cromo-forge) |
+| **TitanVault** | Backups to S3-compatible storage, with restore | [securyblack.com](https://securyblack.com/en/agents/titanvault) | [securyblack/titan-vault](https://github.com/securyblack/titan-vault) |
 
 All agents can be centrally managed with unified observability by connecting them to [SecuryBlack Cloud](https://securyblack.com).
 

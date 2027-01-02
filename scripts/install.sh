@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CupraFlow — Installer for Linux
-# Usage: curl -fsSL https://install.cupraflow.dev | sudo bash -s -- --token <TOKEN> [--version vX.Y.Z]
+# Usage: curl -fsSL https://install.securyblack.com/cupraflow | sudo bash -s -- --token <TOKEN> [--version vX.Y.Z]
 #
 # CupraFlow owns SecuryBlack's Caddy (sb-caddy) on this server. It needs
 # Docker; the proxy itself is installed later from the panel (proxy_install).
